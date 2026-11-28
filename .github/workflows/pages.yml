@@ -1,0 +1,46 @@
+# Builds the zfls documentation site from cesiumlang/zfls, with zfls's own
+# workflow (site.yml), and publishes it with this repository's GitHub Pages,
+# under this repository's custom domain. Runs when zfls publishes its own
+# site (that workflow commits the hash it built to source.txt here), every
+# day, and by hand.
+name: Documentation site mirror
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag of cesiumlang/zfls to build
+        default: main
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    uses: cesiumlang/zfls/.github/workflows/site.yml@main
+    with:
+      ref: ${{ inputs.ref || 'main' }}
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
